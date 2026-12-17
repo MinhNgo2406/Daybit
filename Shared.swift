@@ -21,6 +21,10 @@ struct Habit: Codable, Identifiable {
     var start = day()
     var end = Int.max
     var checks = Set<Int>()
+    var symbol: String?
+    var tintIndex: Int?
+    var period: Int?
+    var note: String?
     var reminder: Int?
     var schedules: [Schedule]?
 
@@ -55,6 +59,42 @@ struct DailyProgress {
 
 struct Journal: Codable {
     var items = [Habit]()
+    var palette: Int?
+    var appearance: Int?
+
+    mutating func reorder(_ ids: [UUID]) {
+        let set = Set(ids)
+        let subset = items.filter { set.contains($0.id) }
+        guard set.count == ids.count, subset.count == ids.count else { return }
+        let records = Dictionary(uniqueKeysWithValues: subset.map { ($0.id, $0) })
+        var iterator = ids.compactMap { records[$0] }.makeIterator()
+        items = items.map { set.contains($0.id) ? iterator.next() ?? $0 : $0 }
+    }
+
+    func filtered(by id: UUID?) -> Journal {
+        var copy = self
+        if let id { copy.items = items.filter { $0.id == id } }
+        return copy
+    }
+
+    // Một ngày trống hoặc chưa hoàn thành sẽ ngắt chuỗi.
+    func longest(through today: Date) -> Int {
+        let keys = Set(items.flatMap { $0.checks }).sorted()
+        let end = day(from: today)
+        let calendar = Calendar(identifier: .gregorian)
+        var previous: Int?
+        var run = 0
+        var best = 0
+        for key in keys where key <= end && score(key) == 1 {
+            let parts = DateComponents(year: key/10000, month: key/100%100, day: key%100)
+            guard let date = calendar.date(from: parts) else { continue }
+            run = previous == day(-1, from: date) ? run + 1 : 1
+            previous = key
+            best = max(best, run)
+        }
+        return best
+    }
+
     func active(_ date: Int) -> [Habit] {
         let calendar = Calendar(identifier: .gregorian)
         let parts = DateComponents(year: date / 10000, month: date / 100 % 100, day: date % 100)
@@ -86,6 +126,8 @@ struct Journal: Codable {
                 var demo = Journal()
                 for (i, name) in names.enumerated() {
                     var habit = Habit(name: name, start: day(-110))
+                    habit.symbol = ["book.fill", "figure.walk", "laptopcomputer", "pencil"][i]
+                    habit.tintIndex = [1, 0, 2, 5][i]
                     for n in 0...110 where n == 0 ? i < 3 : n < 6 || (n * 17 + i * 7 + n / 5) % 13 > n / 20 {
                         habit.checks.insert(day(-n))
                     }
@@ -162,6 +204,13 @@ struct Check: AppIntent {
     }
 }
 
+let habitColors: [Color] = [.green, .blue, .orange, .purple, .pink, .teal]
+
+func habitColor(_ index: Int?) -> Color {
+    guard let index, habitColors.indices.contains(index) else { return .green }
+    return habitColors[index]
+}
+
 struct GridMap: View {
     let journal: Journal
     let today: Date
@@ -186,7 +235,7 @@ struct GridMap: View {
     }
     func color(_ score: Double?) -> Color {
         guard let score else { return .secondary.opacity(0.12) }
-        return score == 0 ? .secondary.opacity(0.37) : .green.opacity(0.25 + score * 0.75)
+        return score == 0 ? .secondary.opacity(0.37) : habitColor(journal.palette).opacity(0.25 + score * 0.75)
     }
 }
 

@@ -57,6 +57,30 @@ assert(changed.weekdays(on: 20261214) == [2,3])
 changed.end = 20261216
 assert(Journal(items: [changed]).active(20261216).isEmpty)
 assert(Journal(items: [changed]).score(20261214) == 1)
+let legacy = #"{"items":[{"id":"65B23184-4482-46B9-B125-5B32CC708126","name":"Read","start":20261201,"end":9223372036854775807,"checks":[20261214]}]}"#
+let old = try JSONDecoder().decode(Journal.self, from: Data(legacy.utf8))
+assert(old.items.first?.symbol == nil && old.score(20261214) == 1)
+var first = Habit(name: "Read", start: 20261230, checks: [20261230,20261231,20270101,20270103])
+first.symbol = "book.fill"
+first.note = "one page"
+first.period = 1
+var other = Habit(name: "Walk", start: 20261230, checks: [20261231,20270101])
+other.period = 2
+var third = Habit(name: "Water", start: 20261230, checks: [20261231,20270101])
+third.period = 1
+var journal = Journal(items: [first, other, third])
+let jan = cal.date(byAdding: .day, value: 3, to: yearEnd)!
+assert(journal.longest(through: jan) == 2)
+assert(journal.filtered(by: first.id).longest(through: jan) == 3)
+assert(journal.filtered(by: first.id).streak(jan) == 1)
+assert(journal.filtered(by: other.id).streak(jan) == 0)
+assert(journal.filtered(by: first.id).longest(through: yearEnd) == 2)
+journal.reorder([third.id, first.id])
+assert(journal.items.map { $0.id } == [third.id, other.id, first.id])
+assert(journal.items[2].checks == first.checks)
+journal.palette = 3
+let saved = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(journal))
+assert(saved.items[2].note == first.note && saved.palette == 3 && saved.items[2].period == 1)
 print("OK")
 SWIFT
 swift -module-cache-path /private/tmp/daybitModules "$file"
