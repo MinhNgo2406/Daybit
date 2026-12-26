@@ -4,6 +4,8 @@ An offline habit tracker for iPhone. Check off a habit from the Home Screen and 
 
 **SwiftUI · WidgetKit · App Intents · iOS 17+**
 
+<img src="Screenshots/en-Home.png" width="31%" alt="Today with three of four habits complete"> <img src="Screenshots/en-Activity.png" width="31%" alt="Activity by week"> <img src="Screenshots/en-History.png" width="31%" alt="Seven-day statistics">
+
 ## How schedule changes work
 
 Changing a habit from Mondays to Wednesdays should leave last week's results intact. [Shared.swift](Shared.swift) keeps the date each schedule takes effect, so the app and [widget](Widget.swift) can use the same history.
